@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>워크플로우 말판</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#c62828">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="유튜브 영상 작업 단계를 보드게임 말판처럼 보여 주는 진행 현황판이에요. 판마다 색깔 말이 지금 칸에 서 있고, 위쪽 네 칸에 결정해야 진행되는 일, 결정할 일, 봐 주면 좋은 일, 안 본 사이 진행된 일이 모여 있어요. 칸이나 말을 누르면 설명과 담당이 나와요. 워크플로우 로드맵, 칸반, 진행 보드와 비슷해요.">
+<style>
+  :root { color-scheme:light; --bg:#f6f1e6; --card:#fffdf8; --ink:#2a2622; --sub:#6d655b; --line:#d9cfbd;
+          --done:#2e7d32; --cur:#ef6c00; --wait:#c62828; --temp:#9e9e9e; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif; }
+  header { padding:18px 20px 8px; }
+  h1 { margin:0; font-size:26px; letter-spacing:-0.5px; }
+  .sub { color:var(--sub); font-size:13px; margin-top:4px; }
+  .pieces { display:flex; flex-wrap:wrap; gap:8px; padding:8px 20px 4px; }
+  .pbtn { display:flex; align-items:center; gap:8px; border:2px solid transparent; background:var(--card);
+          border-radius:999px; padding:6px 14px 6px 6px; cursor:pointer; font:inherit; font-size:14px;
+          box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .pbtn .dot { width:24px; height:24px; border-radius:50%; color:#fff; font-weight:700; font-size:13px;
+               display:flex; align-items:center; justify-content:center; }
+  .pbtn.on { border-color:var(--ink); }
+  .pbtn.all { padding-left:14px; }
+  .wrap { padding:6px 20px 0; }
+  .boardbox { background:#efe6d3; border-radius:16px; padding:8px; overflow-x:auto; }
+  svg { display:block; min-width:1100px; width:100%; height:auto; }
+  .node { cursor:pointer; }
+  .node text { pointer-events:none; }
+  .panel { display:grid; grid-template-columns: 1fr 1fr; gap:14px; padding:14px 20px 24px; }
+  @media (max-width: 900px) { .panel { grid-template-columns:1fr; } }
+  .card { background:var(--card); border-radius:14px; padding:14px 16px; box-shadow:0 1px 3px rgba(0,0,0,.07); }
+  .card h2 { margin:0 0 10px; font-size:17px; }
+  .line1 { display:grid; grid-template-columns: 26px 92px 1fr; gap:8px; align-items:start;
+           padding:7px 0; border-top:1px solid #eee3cf; font-size:14px; cursor:pointer; }
+  .line1:first-of-type { border-top:none; }
+  .line1 .dot { width:22px; height:22px; border-radius:50%; color:#fff; font-size:12px; font-weight:700;
+                display:flex; align-items:center; justify-content:center; }
+  .line1 b { font-size:14px; }
+  ul { margin:4px 0 10px; padding-left:18px; font-size:14px; }
+  li { margin:3px 0; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; color:#fff; margin-left:4px; }
+  .k { font-size:13px; color:var(--sub); margin-top:10px; font-weight:700; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; font-size:13px; color:var(--sub); padding:8px 4px 2px; }
+  .legend span { display:flex; align-items:center; gap:5px; }
+  .sw { width:16px; height:16px; border-radius:4px; display:inline-block; }
+  .muted { color:var(--sub); font-size:13px; }
+  .inbox { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:6px 20px 8px; }
+  @media (max-width: 1100px) { .inbox { grid-template-columns:1fr 1fr; } }
+  @media (max-width: 640px) { .inbox { grid-template-columns:1fr; } }
+  .box { background:var(--card); border-radius:14px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.07); border-top:6px solid #999; }
+  .box h3 { margin:0 0 2px; font-size:16px; display:flex; align-items:center; gap:6px; }
+  .box .cnt { background:#333; color:#fff; border-radius:999px; font-size:12px; padding:0 8px; }
+  .box .hint { font-size:12px; color:var(--sub); margin-bottom:6px; }
+  .box ul { padding-left:16px; margin:4px 0; }
+  .box li { margin:6px 0; font-size:14px; line-height:1.4; }
+  .box .src { display:block; font-size:12px; color:var(--sub); }
+  .flag { font-size:11px; background:#fff3e0; color:#e65100; border:1px solid #ffb74d; border-radius:6px; padding:0 5px; margin-left:4px; }
+  .clr { margin-top:8px; width:100%; padding:8px; border:none; border-radius:10px; background:#455a64; color:#fff; font:inherit; font-size:14px; cursor:pointer; }
+  .pdot { display:inline-flex; width:18px; height:18px; border-radius:50%; color:#fff; font-size:11px; font-weight:700; align-items:center; justify-content:center; margin-right:2px; vertical-align:-3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>워크플로우 말판</h1>
+  <div class="sub" id="updated"></div>
+</header>
+<div class="inbox" id="inbox"></div>
+<div class="pieces" id="pieces"></div>
+<div class="wrap">
+  <div class="boardbox"><svg id="board" viewBox="0 0 1560 470" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div class="legend">
+    <span><i class="sw" style="background:#a5d6a7;border:2px solid var(--done)"></i>닫힌 칸</span>
+    <span><i class="sw" style="background:#1e88e5;border-radius:50%"></i>열린 결정(지장 없음)</span>
+    <span><i class="sw" style="background:#ffe082;border:2px solid var(--cur)"></i>진행 중</span>
+    <span><i class="sw" style="background:#ffcdd2;border:2px solid var(--wait)"></i>사용자님 판단 필요(멈춤)</span>
+    <span><i class="sw" style="background:#fff;border:2px dashed #888"></i>미확인</span>
+    <span><i class="sw" style="background:#eee;border:2px solid var(--temp)"></i>임시(장면 확정 전)</span>
+    <span>· 말(동그라미) = 판이 지금 서 있는 칸 · 칸을 누르면 설명, 말을 누르면 그 판만</span>
+  </div>
+</div>
+<div class="panel">
+  <div class="card" id="left"></div>
+  <div class="card" id="right"></div>
+</div>
+<script>
+/* ===== 데이터 시작 (로드맵 비서가 고치는 곳) ===== */
+// 워크플로우 말판 데이터 — 로드맵 비서가 고치는 파일
+// 칸 상태: done(닫힘) · cur(진행 중) · wait(사용자님 판단 필요·멈춤) · unk(미확인) · temp(장면 확정 전 임시)
+// open: { 칸id: "열린 결정(지장 없음)" } — 닫혔지만 사용자님이 정할 게 남은 칸
+// 팀장 보고(선장 경유)의 「닫힘/안 닫힘」대로만 고친다. 비서가 닫힘을 판단하지 않는다.
+// 칸 id: 1 2 3 4 5 6 7 / 쇼츠 S10 S8 S9 SM S11 S12 S15 / 롱폼 L10 L8 L9 L11 L13 L12 L15 / T14 T14K(썸네일 확정) / 16
+// decisions: lv 1 = 결정해야만 진행 / 2 = 결정해야 함(안 해도 지장 없음) / 3 = 봐주면 좋음
+//   분류는 팀장 보고(선장 경유)대로. 보고 전 항목은 by에 근거를 적고 flag:true
+// log: 안 본 사이에 진행된 내용. ts는 실제 시각(로컬, 미래 시각 금지 — 비워도 남음). 새 일은 맨 아래에 덧붙인다.
+window.BOARD_DATA = {
+  updated: "2026-12-18 23시 23분 (전술보드 팀장 보고 반영)",
+  decisions: [
+    { lv:1, pan:[3,4,5,6], text:"쇼츠 고르기 (라쿤시티·썩은들판·식료품·하츠혼) — 칸6", where:"AI휴게소\\<판>_체크시간.txt", by:"영상 선별 총괄 보고: 선별 쪽 끝, 칸6 안 닫힘" },
+    { lv:1, pan:[1], text:"배드햄 롱폼 해설 [8] 나레이션 녹음 (하실 일)", where:"YT_pipeline\\나레이션\\261203_배드햄_글초안.txt 아래쪽 대본", by:"캡컷 팀장 보고(12-18 23시): 롱폼 안 닫힘" },
+    { lv:1, pan:[2], text:"페일로즈호 전술보드 작성 (사용자님과 함께) — 쇼츠 새 렌더·롱폼 해설 [9] 지도가 기다림", where:"전술보드 작성 세션", by:"전술보드 팀장 보고(22시대): 칸8~9 안 닫힘(진행 중) · 캡컷 팀장 보고: 롱폼 해설 [9] 칠판 지도 비어 있음" },
+    { lv:2, pan:[1], text:"질문모음 37 · 배드햄 쇼츠 나레이션을 넣을지와 방식 (안 정하시면 나레이션 없이 내보냄)", where:"질문모음.txt 37", by:"캡컷 팀장 보고(12-18 23시): 쇼츠 닫힘, 지장 없음" },
+    { lv:2, pan:[1], text:"질문모음 40 · 배드햄 쇼츠1 군단 속도 세 곳, 02:18 판자 스침", where:"질문모음.txt 40", by:"전술보드 팀장 보고(23시): 칸9 닫힘, 지장 없음" },
+    { lv:2, pan:[1], text:"배드햄 앱의 「동선 3」을 쓸지", where:"전술보드 앱", by:"전술보드 팀장 보고(23시): 지장 없음" },
+    { lv:2, pan:[1], text:"배드햄 롱폼 둘째 해설 주제 (안 정하시면 해설 1개)", where:"배드햄_체크시간.txt", by:"캡컷 팀장 보고(12-18 23시): 지장 없음" },
+    { lv:2, pan:[2], text:"질문모음 35 · 페일로즈호 쇼츠1 끝 끊김", where:"질문모음.txt 35", by:"캡컷 팀장 보고(12-18 23시): 지장 없음" },
+    { lv:2, pan:[2], text:"질문모음 38 · 페일로즈호 롱폼 훅 [5] 길이", where:"질문모음.txt 38", by:"캡컷 팀장 보고(12-18 23시): 지장 없음 · 전술보드 작성 세션이 사용자님과 정리" },
+    { lv:2, pan:[2], text:"질문모음 33·36 · 페일로즈호 런구 원 크기, 쇼츠3 군단 속도", where:"질문모음.txt 33·36", by:"전술보드 팀장 보고: 작성 세션이 사용자님과 정리 · 캡컷 팀장: 새 렌더 오면 교체" },
+    { lv:2, pan:[2], text:"질문모음 39 · 페일로즈호 새 동선 v2 확인", where:"질문모음.txt 39", by:"캡컷 팀장 보고: 쇼츠2 새 동선은 전술보드가 판단 · 질문모음 기본값 있음" },
+    { lv:2, pan:[], text:"12-14 살리기 · 장면 번호 고르기, 또는 12-14 안 쓰기", where:"YT_pipeline\\work\\판재탐색_1218\\261214_확인용", by:"영상 선별 총괄 보고(23시): 끝, 지장 없음" },
+    { lv:2, pan:[], text:"질문모음 27 · 발전기를 노랗게 보여 주는 퍽 이름", where:"질문모음.txt 27", by:"영상 선별 총괄 보고(23시): 지장 없는 결정" },
+    { lv:2, pan:[3], text:"질문모음 29 · 12-11 Steam 창 가리기", where:"질문모음.txt 29", by:"질문모음 [안 하시면] 기본값 있음 (팀장 보고 전)" },
+    { lv:2, pan:[3], text:"질문모음 32 · 라쿤시티 임시 쇼츠 속도", where:"질문모음.txt 32", by:"질문모음 [안 하시면] 기본값 있음 (팀장 보고 전)" },
+    { lv:2, pan:[5], text:"질문모음 23 · 식료품 지도 방향", where:"질문모음.txt 23", by:"질문모음 [기본] 있음 (팀장 보고 전)" },
+    { lv:2, pan:[6], text:"질문모음 34 · 하츠혼 임시 쇼츠2 속도", where:"질문모음.txt 34", by:"질문모음 [안 하시면] 기본값 있음 (팀장 보고 전)" }
+  ],
+  log: [
+    { ts:"2026-12-18T20:18", pan:[1], text:"배드햄 쇼츠2·3 전술맵 렌더 (시선이동판)" },
+    { ts:"2026-12-18T21:16", pan:[2], text:"페일로즈호 훅 [5]·해설 [9]·쇼츠 [7] 동선 Codex 완료" },
+    { ts:"2026-12-18T21:23", pan:[3,4,5,6], text:"쇼츠 확정 전 임시 동선 멈춤 (구조물만 따기로)" },
+    { ts:"2026-12-18T21:47", pan:[1], text:"배드햄 쇼츠1 확정 지도로 전술맵 렌더 → 캡컷 쇼츠1에 들어감" },
+    { ts:"2026-12-18T21:52", pan:[1], text:"배드햄 쇼츠 표지 v3 저장, 쇼츠2 안B v4 요청" },
+    { ts:"2026-12-18T23:00", pan:[], text:"말판에 네 칸(결정 필수·결정·봐주면 좋음·안 본 사이) 생김" },
+    { ts:"2026-12-18T23:04", pan:[1], text:"배드햄 쇼츠 1·2·3 캡컷 닫힘 (타임라인·지도·글·글 srt) → 다음 내보내기(사용자님)" },
+    { ts:"2026-12-18T23:04", pan:[1], text:"배드햄 롱폼 해설 1개 틀 완성 (오프닝 브릿지 → [8] 65초 → 엔딩 브릿지) · 녹음 대기" },
+    { ts:"2026-12-18T23:04", pan:[2], text:"페일로즈호 쇼츠 1·2·3 캡컷 쪽 닫힘 (타임라인·지도·글)" },
+    { ts:"2026-12-18T23:04", pan:[2], text:"페일로즈호 롱폼 훅 [5] 12.6초·해설 [9] 칠판 글 완성 · 칠판 지도는 렌더 대기" },
+    { ts:"2026-12-18T23:04", pan:[], text:"12-14 살리기 선별 끝 (장면 고르기만 남음)" },
+    { ts:"2026-12-18T23:06", pan:[], text:"썸네일 줄에 칸14-2 썸네일 확정(사용자님) 생김" },
+    { ts:"2026-12-18T23:23", pan:[1], text:"배드햄 쇼츠 1·2·3 전술맵 확정 렌더 닫힘 (쇼츠2·3은 사용자님 수정판) → 캡컷 투입(칸10) 캡컷 팀장에게" }
+  ],
+  pans: [
+    {
+      id: 1, name: "배드햄 유치원", short: "배드햄", rec: "12-03 2판", color: "#d81b60",
+      upload: "12-19 업로드 예정",
+      oneLine: "쇼츠 칸9 확정 렌더 닫힘 → 칸10 전술맵 넣기(캡컷 팀장) → 칸15 내보내기(사용자님) · 롱폼 칸12 멈춤: 해설 [8] 녹음(사용자님)",
+      state: {
+        "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "6": "done", "7": "done",
+        S10: "done", S8: "done", S9: "done", SM: "cur", S11: "done", S12: "done",
+        L10: "done", L8: "done", L9: "done", L11: "done", L13: "done", L12: "wait",
+        T14: "cur"
+      },
+      open: { S9: "질문모음 40 · 「동선 3」을 쓸지", S12: "질문모음 37: 나레이션 넣을지·방식 (안 정하시면 없이)", L13: "둘째 해설 주제 (안 정하시면 해설 1개)" },
+      notes: {
+        S11: "타임라인·지도·글·글 srt 끝, 닫힘 (캡컷 팀장 보고 23시) · 글 srt: 나레이션\\261203_배드햄_쇼츠글srt_2218",
+        S12: "나레이션은 결정 사항으로 넘어감 (질문모음 37)",
+        S9: "확정 렌더 닫힘 (전술보드 팀장 23시): out\\261203_배드햄_쇼츠1_판자세장_codex확정지도 / 쇼츠2_구출타이밍_사용자수정 / 쇼츠3_엔드게임_사용자수정 _전술맵.mp4",
+        SM: "새 확정 렌더를 캡컷에 넣는 중 (캡컷 팀장에게 넘어감)",
+        L13: "해설 1개 틀: 오프닝 브릿지 → [8] 65초 → 엔딩 브릿지",
+        L12: "해설 [8] 나레이션 녹음 대기 · 대본: 나레이션\\261203_배드햄_글초안.txt 아래쪽",
+        T14: "썸네일 2기 진행 중 · 쇼츠2 안B v4 대기"
+      },
+      next: [
+        { text: "칸10 확정 전술맵 넣기 (쇼츠 1·2·3)", team: "캡컷 팀장" },
+        { text: "그다음 칸15 쇼츠 1·2·3 내보내기", team: "사용자님" },
+        { text: "롱폼 해설 [8] 나레이션 녹음", team: "사용자님" },
+        { text: "쇼츠2 안B v4 도착", team: "썸네일" },
+        { text: "칸14-2 썸네일 확정 (롱폼 안2·안3, 쇼츠 표지)", team: "사용자님" }
+      ],
+      waits: [],
+      unknown: ["롱폼 훅이 [6] 펭 민 장면으로 바뀌어 들어갔는지 (보고에 없음)"],
+      evidence: ["캡컷 팀장 보고(12-18 23시, 선장 경유)", "배드햄_체크시간.txt", "나레이션\\261203_배드햄_*", "D:\\Files\\261203\\썸네일"]
+    },
+    {
+      id: 2, name: "페일 로즈 호", short: "페일로즈호", rec: "12-09 3판", color: "#3949ab",
+      upload: "",
+      oneLine: "쇼츠 캡컷 닫힘 → 칸12 나레이션 · 칸9 전술보드 진행 중 · 롱폼 해설 [9] 지도 렌더 대기",
+      state: {
+        "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "6": "done", "7": "done",
+        S10: "done", S8: "done", S9: "cur", SM: "done", S11: "done",
+        L10: "done", L8: "cur", L9: "cur", L11: "done"
+      },
+      open: { S11: "질문모음 35", S9: "질문모음 33·36·39 (전술보드 작성 세션이 사용자님과 정리)", L10: "질문모음 38 (훅 [5] 길이)" },
+      notes: {
+        S11: "캡컷 쪽 타임라인·지도·글 끝, 닫힘 (캡컷 팀장 보고 23시)",
+        S9: "전술보드 칸8~9 진행 중: 맵 분석 취합 → 작성(사용자님과) → 렌더 · 새 렌더 오면 캡컷이 교체",
+        L8: "전술보드 진행 중 (위와 같음)",
+        L9: "해설 [9] 칠판 지도 렌더 대기 → 오면 롱폼 칸13",
+        L10: "훅 [5] 12.6초 들어감",
+        L11: "해설 [9] 칠판 글 끝"
+      },
+      next: [
+        { text: "칸12 쇼츠 나레이션 (로드맵 다음 칸, 보고엔 없음)", team: "캡컷 팀장" },
+        { text: "전술보드 작성 · 렌더 (쇼츠 새 렌더, 롱폼 해설 [9] 지도)", team: "전술보드 팀장" },
+        { text: "렌더 오면 롱폼 칸13 후반부", team: "캡컷 팀장" }
+      ],
+      waits: [],
+      unknown: [],
+      evidence: ["캡컷 팀장 보고(12-18 23시)", "전술보드 팀장 보고(12-18 22시대)", "페일로즈호_체크시간.txt", "좌표분석\\261209_페일로즈호_3판"]
+    },
+    {
+      id: 3, name: "라쿤시티 경찰서 동쪽", short: "라쿤시티", rec: "12-11 2판", color: "#00897b",
+      upload: "",
+      oneLine: "칸6 → 쇼츠 확정(사용자님)",
+      state: { "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "7": "done", "6": "wait", S10: "temp", S9: "temp", SM: "temp" },
+      notes: { "6": "영상 선별 총괄 보고(23시): 선별 쪽 끝, 칸6 안 닫힘 · 사용자님이 쇼츠를 고르셔야 진행", "7": "1·2층 재구성 → 앱 맵 16:24", S10: "임시 쇼츠1 다인큐공유" },
+      next: [{ text: "칸6 쇼츠 확정 → 쇼츠·롱폼 두 줄 출발", team: "사용자님" }],
+      waits: ["쇼츠 확정", "질문모음 29(Steam 창)·32(임시 쇼츠 속도)"],
+      unknown: [],
+      evidence: ["라쿤시티_체크시간.txt", "앱\\프로젝트\\261211_라쿤시티동쪽_2판_맵.json", "캡컷 261211_풀영상"]
+    },
+    {
+      id: 4, name: "썩은 들판 (ESP)", short: "썩은들판", rec: "12-15 3판", color: "#6d4c41",
+      upload: "",
+      oneLine: "칸6 → 쇼츠 확정(사용자님)",
+      state: { "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "7": "done", "6": "wait", S10: "temp", S9: "temp", SM: "temp" },
+      notes: { "6": "영상 선별 총괄 보고(23시): 선별 쪽 끝, 칸6 안 닫힘 · 사용자님이 쇼츠를 고르셔야 진행", "7": "1층 지도 → 앱 맵 16:46", S10: "임시 쇼츠1 다시붙었을" },
+      next: [{ text: "칸6 쇼츠 확정 → 쇼츠·롱폼 두 줄 출발", team: "사용자님" }],
+      waits: ["쇼츠 확정"],
+      unknown: [],
+      evidence: ["썩은들판_체크시간.txt", "앱\\프로젝트\\261215_썩은들판_3판_맵.json", "캡컷 261215_풀영상"]
+    },
+    {
+      id: 5, name: "암울한 식료품 저장실", short: "식료품", rec: "12-15 4판", color: "#f9a825",
+      upload: "",
+      oneLine: "칸6 → 쇼츠 확정(사용자님)",
+      state: { "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "7": "done", "6": "wait", S10: "temp", S9: "temp", SM: "temp" },
+      notes: { "6": "영상 선별 총괄 보고(23시): 선별 쪽 끝, 칸6 안 닫힘 · 사용자님이 쇼츠를 고르셔야 진행", "7": "앱 맵 12-18 03:55 (판 확정 전)", S10: "쇼츠1 숨은2픽·쇼츠2 사라진클로뎃 (판 확정 전)" },
+      next: [{ text: "칸6 쇼츠 확정 → 쇼츠·롱폼 두 줄 출발", team: "사용자님" }],
+      waits: ["쇼츠 확정", "질문모음 23(지도 방향)·26(글 칸 넘침)"],
+      unknown: [],
+      evidence: ["식료품저장실_체크시간.txt", "앱\\프로젝트\\261215_식료품저장실_4판_맵.json", "캡컷 261215_풀영상"]
+    },
+    {
+      id: 6, name: "하츠혼 쇼핑몰", short: "하츠혼", rec: "12-17 4판", color: "#8e24aa",
+      upload: "",
+      oneLine: "칸6 → 쇼츠 확정(사용자님)",
+      state: { "1": "done", "2": "done", "3": "done", "4": "done", "5": "done", "7": "done", "6": "wait", S10: "temp", S9: "temp", SM: "temp" },
+      notes: { "6": "영상 선별 총괄 보고(23시): 선별 쪽 끝, 칸6 안 닫힘 · 사용자님이 쇼츠를 고르셔야 진행", "7": "1·2층 지도 → 앱 맵 17:05", S10: "임시 쇼츠1 탈진상태·쇼츠2 플롯트위스트" },
+      next: [{ text: "칸6 쇼츠 확정 → 쇼츠·롱폼 두 줄 출발", team: "사용자님" }],
+      waits: ["쇼츠 확정", "질문모음 34(임시 쇼츠2 속도)"],
+      unknown: [],
+      evidence: ["하츠혼_체크시간.txt", "앱\\프로젝트\\261217_하츠혼쇼핑몰_4판_맵.json", "캡컷 261217_풀영상"]
+    }
+  ]
+};
+/* ===== 데이터 끝 ===== */
+</script>
+<script>
+const TEAM = {
+  "자막정리":"#7e57c2","영상 선별 총괄":"#00897b","사용자님":"#e53935","미정":"#9e9e9e",
+  "캡컷 팀장":"#1e88e5","전술보드 팀장":"#f4511e","썸네일":"#8e24aa","미확인":"#9e9e9e"
+};
+// 칸: id, 번호, 이름, 담당, x, y, w, h, 설명(선행 조건)
+const NODES = [
+  ["1","1","자막 확정","자막정리",20,230,100,58,"새 녹화 날짜는 다른 판과 따로 돈다[추정]"],
+  ["2","2","판 대조","영상 선별 총괄",135,230,100,58,"Codex 영상 선별 결과를 모아 대조"],
+  ["3","3","판 확정","사용자님",250,230,100,58,"판과 컷오프는 사용자님이 정하심"],
+  ["4","4","세부분석","미정",400,90,100,58,"판 확정 뒤. 담당은 기록에 없음(12-18엔 선장이 Codex 동선 분석에 맡김)"],
+  ["5","5","풀영상","캡컷 팀장",400,230,100,58,"새 날짜 캡컷은 풀영상 먼저, 그다음 롱폼·쇼츠"],
+  ["7","7","지도","전술보드 팀장",400,370,100,58,"판 확정 뒤 바로. 쇼츠 확정 전엔 구조물까지만"],
+  ["6","6","장면 확정","사용자님",540,90,100,58,"쇼츠·훅·해설 장면. 이게 있어야 동선 시작"],
+  ["S10","10","타임라인","캡컷 팀장",700,72,100,58,"장면 확정 즉시, 동선 요청과 동시에"],
+  ["S8","8","동선","전술보드 팀장",700,134,100,58,"장면 확정(6)과 지도(7) 뒤"],
+  ["S9","9","렌더","전술보드 팀장",830,103,100,58,"사용자님이 앱에서 확인·확정하면 확정본 렌더"],
+  ["SM","10","전술맵 넣기","캡컷 팀장",950,103,100,58,"렌더 뒤. 캡컷엔 초안·확정 두 번만 알림"],
+  ["S11","11","쇼츠 글","캡컷 팀장",1070,103,100,58,"쇼츠 완성 뒤. 글 확정은 사용자님"],
+  ["S12","12","나레이션","캡컷 팀장",1190,103,100,58,"글 확정 뒤 대본 → 녹음(사용자님)"],
+  ["S15","15","내보내기","사용자님",1310,103,100,58,"쇼츠 내보내기는 사용자님(캡컷 팀장 보고 12-18). mov 뒤 쇼츠 글 srt"],
+  ["L10","10","타임라인","캡컷 팀장",700,222,100,58,"풀영상(5) 뒤, 장면 확정 즉시"],
+  ["L8","8","훅·해설 동선","전술보드 팀장",700,284,100,58,"장면 확정(6)과 지도(7) 뒤"],
+  ["L9","9","렌더","전술보드 팀장",830,253,100,58,"사용자님 앱 확인 뒤 확정본"],
+  ["L11","11","해설 문구","캡컷 팀장",950,253,100,58,"롱폼 세팅 뒤. 글 확정은 사용자님"],
+  ["L13","13","후반부","캡컷 팀장",1070,253,100,58,"브릿지·해설 틀은 직전 롱폼과 대조"],
+  ["L12","12","나레이션","캡컷 팀장",1190,253,100,58,"뒤 해설까지 편집이 끝난 뒤"],
+  ["L15","15","내보내기","미확인",1310,253,100,58,"업로드용 mov · 롱폼 내보내기 주체는 보고 없음"],
+  ["T14","14","주제 → 제목 → 썸네일","썸네일",950,390,340,58,"그 쇼츠·롱폼 글을 사용자님이 확정한 뒤 출발, 그 뒤엔 따로 돈다(12-18 사용자님)"],
+  ["T14K","14-2","썸네일 확정","사용자님",1310,390,100,58,"썸네일 시안 중 사용자님이 확정 (12-18 사용자님: 썸네일 확정도 넣어야)"],
+  ["16","16","업로드","사용자님",1440,253,100,58,"녹화 날짜 순서대로"]
+];
+const N = Object.fromEntries(NODES.map(n => [n[0], {id:n[0],no:n[1],name:n[2],team:n[3],x:n[4],y:n[5],w:n[6],h:n[7],desc:n[8]}]));
+const ARROWS = [["1","2"],["2","3"],["3","4"],["3","5"],["3","7"],["4","6"],
+  ["6","S10"],["6","L10"],["S10","S9"],["S9","SM"],["SM","S11"],["S11","S12"],["S12","S15"],["S15","16"],
+  ["L10","L9"],["L9","L11"],["L11","L13"],["L13","L12"],["L12","L15"],["L15","16"],["T14","T14K"],["T14K","16"]];
+const D = window.BOARD_DATA;
+let sel = null;
+const svg = document.getElementById("board");
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); (parent||svg).appendChild(e); return e; }
+function txt(x, y, s, attrs, parent) { const t = el("text", Object.assign({x, y, "text-anchor":"middle",
+  "font-family":"Malgun Gothic, sans-serif"}, attrs||{}), parent); t.textContent = s; return t; }
+function esc(s){ return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+const ST = { done:["#a5d6a7","#2e7d32"], cur:["#ffe082","#ef6c00"], wait:["#ffcdd2","#c62828"],
+             unk:["#ffffff","#888"], temp:["#eeeeee","#9e9e9e"] };
+const STNAME = { done:"닫힘", cur:"진행 중", wait:"사용자님 판단 필요(멈춤)", unk:"미확인", temp:"임시" };
+
+function draw() {
+  svg.innerHTML = "";
+  el("defs", {}).innerHTML = '<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b6257"/></marker><marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8e24aa"/></marker>';
+  // 구역
+  const band = (x,y,w,h,t) => { el("rect",{x,y,width:w,height:h,rx:14,fill:"#f8f2e5",stroke:"#d9cfbd"}); txt(x+12,y+20,t,{"text-anchor":"start","font-size":13,fill:"#8a7a5a","font-weight":700}); };
+  band(10,40,355,420,"줄기"); band(380,40,280,420,"동시 ① 판 확정 뒤");
+  band(675,40,750,420,"동시 ② 장면 확정 뒤 두 줄 · 글 확정 뒤 썸네일 줄");
+  txt(688,136,"쇼츠",{"text-anchor":"start","font-size":13,"font-weight":700,fill:"#555"});
+  txt(688,286,"롱폼",{"text-anchor":"start","font-size":13,"font-weight":700,fill:"#555"});
+  // 화살표
+  for (const [a,b] of ARROWS) {
+    const A=N[a], B=N[b]; const x1=A.x+A.w, y1=A.y+A.h/2, x2=B.x, y2=B.y+B.h/2;
+    let pts;
+    if (a==="6") { const fx=683; pts=`${x1},${y1} ${fx},${y1} ${fx},${(b==="S10"?134:284)} ${x2+0},${(b==="S10"?134:284)}`;
+      el("polyline",{points:`${fx},${b==="S10"?134:284} ${700},${b==="S10"?134:284}`,fill:"none",stroke:"#6b6257","stroke-width":2,"marker-end":"url(#ah)"});
+      el("polyline",{points:`${x1},${y1} ${fx},${y1} ${fx},${b==="S10"?134:284}`,fill:"none",stroke:"#6b6257","stroke-width":2}); continue; }
+    if (a==="S10"||a==="L10") { const sx=800, top=(a==="S10"?134:284); pts=`${sx},${top-4} ${815},${top-4} ${815},${y2} ${x2},${y2}`;
+      el("polyline",{points:pts,fill:"none",stroke:"#6b6257","stroke-width":2,"marker-end":"url(#ah)"}); continue; }
+    if (b==="16") { pts=`${x1},${y1} 1425,${y1} 1425,282 1440,282`; }
+    else { const xm=(x1+x2)/2; pts=`${x1},${y1} ${xm},${y1} ${xm},${y2} ${x2},${y2}`; }
+    el("polyline",{points:pts,fill:"none",stroke:"#6b6257","stroke-width":2,"marker-end":"url(#ahp)".replace("ahp", b==="16"&&a==="T14"?"ahp":"ah")});
+  }
+  // 글 확정 → 썸네일 (보라)
+  el("polyline",{points:"1080,161 1080,200 1060,200 1060,388",fill:"none",stroke:"#8e24aa","stroke-width":3,"marker-end":"url(#ahp)"});
+  el("polyline",{points:"1000,311 1000,388",fill:"none",stroke:"#8e24aa","stroke-width":3,"marker-end":"url(#ahp)"});
+  txt(992,340,"글 확정",{"text-anchor":"end","font-size":12,fill:"#8e24aa","font-weight":700});
+  txt(992,355,"(사용자님)",{"text-anchor":"end","font-size":12,fill:"#8e24aa","font-weight":700});
+  txt(1490,330,"날짜 순서",{"font-size":12,fill:"#c62828"});
+  // 칸
+  const pan = sel ? D.pans.find(p=>p.id===sel) : null;
+  for (const n of Object.values(N)) {
+    const g = el("g",{class:"node"}); g.addEventListener("click", () => showNode(n.id));
+    const st = pan ? pan.state[n.id] : null;
+    const tcol = TEAM[n.team];
+    if (st) {
+      const [f,s] = ST[st];
+      el("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:9,fill:f,stroke:s,"stroke-width":st==="done"?2:3,"stroke-dasharray":st==="unk"?"5 4":""},g);
+      el("rect",{x:n.x,y:n.y,width:n.w,height:6,rx:3,fill:tcol},g);
+      txt(n.x+n.w/2,n.y+24,`${n.no} ${n.name}`,{"font-size":13,"font-weight":700,fill:"#222"},g);
+      if (pan.open && pan.open[n.id]) { el("circle",{cx:n.x+10,cy:n.y+12,r:7,fill:"#1e88e5",stroke:"#fff","stroke-width":2},g); }
+      txt(n.x+n.w/2,n.y+41,st==="wait"?"판단 필요·멈춤":STNAME[st],{"font-size":11,fill:s,"font-weight":700},g);
+    } else {
+      el("rect",{x:n.x,y:n.y,width:n.w,height:n.h,rx:9,fill:pan?"#fbf8f1":tcol,stroke:pan?"#d0c6b2":"none",opacity:pan?1:0.95},g);
+      txt(n.x+n.w/2,n.y+24,`${n.no} ${n.name}`,{"font-size":13,"font-weight":700,fill:pan?"#9a9080":"#fff"},g);
+      txt(n.x+n.w/2,n.y+41,n.team,{"font-size":11,fill:pan?"#b0a796":"#fff"},g);
+    }
+  }
+  // 말
+  const spots = {};
+  for (const p of D.pans) {
+    if (sel && p.id!==sel) continue;
+    for (const [nid, st] of Object.entries(p.state)) {
+      if (st==="cur"||st==="wait") (spots[nid] = spots[nid]||[]).push(p);
+    }
+  }
+  for (const [nid, ps] of Object.entries(spots)) {
+    const n = N[nid]; const step = 22; const start = n.x + n.w - 12 - (ps.length-1)*step;
+    ps.forEach((p,i) => {
+      const cx = Math.max(n.x+12, start + i*step), cy = n.y - 2;
+      const g = el("g",{class:"node"}); g.addEventListener("click", ev => { ev.stopPropagation(); pick(p.id); });
+      el("circle",{cx,cy,r:11,fill:p.color,stroke:"#fff","stroke-width":2.5},g);
+      txt(cx,cy+4.5,String(p.id),{"font-size":12,"font-weight":700,fill:"#fff"},g);
+    });
+  }
+}
+
+function pieces() {
+  const box = document.getElementById("pieces"); box.innerHTML = "";
+  const all = document.createElement("button"); all.className = "pbtn all" + (sel? "" : " on"); all.textContent = "전체 보기";
+  all.onclick = () => pick(null); box.appendChild(all);
+  for (const p of D.pans) {
+    const b = document.createElement("button"); b.className = "pbtn" + (sel===p.id?" on":"");
+    b.innerHTML = `<span class="dot" style="background:${p.color}">${p.id}</span>${esc(p.short)} <span class="muted">${esc(p.rec)}</span>`;
+    b.onclick = () => pick(sel===p.id?null:p.id); box.appendChild(b);
+  }
+}
+
+function overview() {
+  const L = document.getElementById("left");
+  L.innerHTML = `<h2>한 줄 보기 · 지금 칸 → 다음 칸 → 담당</h2>` + D.pans.map(p =>
+    `<div class="line1" onclick="pick(${p.id})"><span class="dot" style="background:${p.color}">${p.id}</span>
+     <b>${esc(p.short)}<br><span class="muted">${esc(p.rec)}</span></b><span>${esc(p.oneLine)}${p.upload?` <span class="tag" style="background:#c62828">${esc(p.upload)}</span>`:""}</span></div>`).join("");
+}
+
+function detail(p) {
+  const R = document.getElementById("right");
+  if (!p) {
+    R.innerHTML = `<h2>보고 받고 말 옮기는 법</h2>
+      <ul><li>팀장 → 선장 → 비서: 판·대상 / 끝난 작업 / <b>닫힘·안 닫힘</b> / 사용자님이 정할 범위</li>
+      <li>닫힘 → 말을 다음 칸으로, 남은 결정은 「결정해야 하는 사안」(파란 점)</li>
+      <li>안 닫힘 → 그 칸에 멈춤, 「결정해야만 진행되는 사안」</li>
+      <li>닫힘 여부는 비서가 판단하지 않음, 빠지면 선장에게 되물음</li></ul>
+      <div class="muted">판 버튼이나 말을 누르면 그 판의 칸별 상태가, 칸을 누르면 칸 설명이 보여요.</div>`;
+    return;
+  }
+  const nowList = Object.entries(p.state).filter(([k,v]) => v!=="done").map(([k,v]) =>
+    `<li><b>칸${N[k].no} ${esc(N[k].name)}</b> <span class="tag" style="background:${ST[v][1]}">${STNAME[v]}</span>
+     <span class="tag" style="background:${TEAM[N[k].team]}">${esc(N[k].team)}</span>${p.notes[k]?`<br><span class="muted">${esc(p.notes[k])}</span>`:""}</li>`).join("");
+  R.innerHTML = `<h2><span class="tag" style="background:${p.color};margin:0 6px 0 0">${p.id}</span>${esc(p.name)} <span class="muted">${esc(p.rec)} ${esc(p.upload)}</span></h2>
+    <div class="k">지금 칸</div><ul>${nowList || "<li>없음</li>"}</ul>
+    <div class="k">다음 칸 → 담당</div><ul>${p.next.map(n => `<li>${esc(n.text)} <span class="tag" style="background:${TEAM[n.team]||"#555"}">${esc(n.team)}</span></li>`).join("")}</ul>
+    ${Object.keys(p.open||{}).length?`<div class="k">열린 결정 (지장 없음)</div><ul>${Object.entries(p.open).map(([k,t])=>`<li>칸${N[k].no} ${esc(N[k].name)} · ${esc(t)}</li>`).join("")}</ul>`:""}
+    ${decFor(p.id)}
+    ${p.unknown.length?`<div class="k">미확인</div><ul>${p.unknown.map(w=>`<li>${esc(w)}</li>`).join("")}</ul>`:""}
+    <div class="k">근거</div><ul>${p.evidence.map(w=>`<li class="muted">${esc(w)}</li>`).join("")}</ul>`;
+}
+
+function showNode(id) {
+  const n = N[id]; const R = document.getElementById("right");
+  const here = D.pans.filter(p => p.state[id]).map(p =>
+    `<li><span class="tag" style="background:${p.color};margin:0 4px 0 0">${p.id}</span>${esc(p.short)} — ${STNAME[p.state[id]]}${p.notes[id]?` · <span class="muted">${esc(p.notes[id])}</span>`:""}</li>`).join("");
+  R.innerHTML = `<h2>칸${n.no} ${esc(n.name)} <span class="tag" style="background:${TEAM[n.team]}">${esc(n.team)}</span></h2>
+    <div class="muted">${esc(n.desc)}</div>
+    <div class="k">이 칸의 판</div><ul>${here || "<li class='muted'>아직 아무 판도 없음</li>"}</ul>`;
+}
+
+const LV = {1:["내가 결정해야만 진행되는 사안","#c62828","결정 전에는 다음 칸이 멈춰 있어요"],
+            2:["내가 결정해야 하는 사안","#1e88e5","안 정하셔도 기본값으로 진행돼요"],
+            3:["내가 봐주면 좋을 사안","#7cb342","보시면 좋은 것"]};
+function pdots(ids){ return (ids||[]).map(i=>{const p=D.pans.find(x=>x.id===i); return p?`<span class="pdot" style="background:${p.color}" title="${esc(p.short)}">${p.id}</span>`:"";}).join(""); }
+function decFor(id){
+  const out=[1,2,3].map(lv=>{ const xs=(D.decisions||[]).filter(d=>d.lv===lv&&d.pan.includes(id));
+    return xs.length?`<div class="k" style="color:${LV[lv][1]}">${LV[lv][0]}</div><ul>${xs.map(d=>`<li>${esc(d.text)}</li>`).join("")}</ul>`:""; }).join("");
+  return out;
+}
+const SEEN_KEY="workflow_board_seen";
+let memSeen=0, canStore=true;
+function getSeen(){ try { return Number(localStorage.getItem(SEEN_KEY)||0); } catch(e) { canStore=false; return memSeen; } }
+function setSeen(v){ try { localStorage.setItem(SEEN_KEY,String(v)); } catch(e) { canStore=false; memSeen=v; } }
+function inbox(){
+  const box=document.getElementById("inbox"); let html="";
+  for (const lv of [1,2,3]) {
+    const xs=(D.decisions||[]).filter(d=>d.lv===lv);
+    html+=`<div class="box" style="border-top-color:${LV[lv][1]}"><h3>${LV[lv][0]} <span class="cnt">${xs.length}</span></h3>
+      <div class="hint">${LV[lv][2]}</div><ul>${xs.map(d=>`<li>${pdots(d.pan)}${esc(d.text)}${d.flag?'<span class="flag">분류 미보고</span>':''}
+      <span class="src">${esc(d.where)} · ${esc(d.by)}</span></li>`).join("")||"<li class='muted'>없음</li>"}</ul></div>`;
+  }
+  const seen=getSeen();
+  const fresh=(D.log||[]).filter(l=>new Date(l.ts).getTime()>seen).sort((a,b)=>a.ts<b.ts?1:-1);
+  html+=`<div class="box" style="border-top-color:#455a64"><h3>안 본 사이에 진행된 내용 <span class="cnt">${fresh.length}</span></h3>
+    <div class="hint">${seen?`마지막으로 비운 때: ${new Date(seen).toLocaleString("ko-KR")}`:"아직 한 번도 비우지 않았어요"}${canStore?"":" · 이 창은 저장이 막혀 있어 닫으면 다시 보여요"}</div>
+    <ul>${fresh.map(l=>`<li>${pdots(l.pan)}${esc(l.text)}<span class="src">${l.ts.replace("T"," ")}</span></li>`).join("")||"<li class='muted'>새로 진행된 내용 없음</li>"}</ul>
+    <button class="clr" id="clr">다 봤어요 · 비우기</button></div>`;
+  box.innerHTML=html;
+  document.getElementById("clr").onclick=()=>{ setSeen(Date.now()); inbox(); };
+}
+function pick(id) { sel = id; pieces(); draw(); detail(id ? D.pans.find(p=>p.id===id) : null); }
+document.getElementById("updated").textContent = `기준 ${D.updated} · 선장 비서가 관리 · 근거와 미확인은 워크플로우_로드맵.txt`;
+inbox(); overview(); pick(null);
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+</script>
+</body>
+</html>
