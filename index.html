@@ -114,6 +114,7 @@
 //   분류는 팀장 보고(선장 경유)대로. 보고 전 항목은 by에 근거를 적고 flag:true
 // log: 안 본 사이에 진행된 내용. ts는 실제 시각(로컬, 미래 시각 금지 — 비워도 남음). 새 일은 맨 아래에 덧붙인다.
 window.BOARD_DATA = {
+  rev: 1,
   updated: "2026-12-25 18시 16분 (아자로프 쇼츠 음성 시작)",
   decisions: [
     {"lv": 1, "pan": [7], "title": "아자로프 롱폼 확정 (브릿지가 들어간 뒤)", "detail": ["지금은 기다리시면 됨: 뒤에 브릿지 「이론상 최적 개구싸움 루트」를 추가하는 중", "브릿지용 동선이 나오면 먼저 동선을 확정", "그 뒤 렌더해서 롱폼에 넣으면 롱폼을 보시고 확정"], "where": "캡컷 261217_풀영상, 탭 「아자로프_롱폼」", "by": "캡컷 팀장·전술보드 팀장 (선장 경유)"},
@@ -284,8 +285,8 @@ const N = Object.fromEntries(NODES.map(n => [n[0], {id:n[0],no:n[1],name:n[2],te
 const ARROWS = [["1","3"],["3","4"],["3","5"],["3","7"],["4","6"],
   ["6","S10"],["6","L10"],["S10","S9"],["S9","SM"],["SM","S11"],["S11","S12"],["S12","S15"],["S15","16"],
   ["L10","L11"],["L11","L13"],["L13","L15"],["L15","16"],["T14","T14K"],["T14K","16"]];
-const D = window.BOARD_DATA;
-let sel = null;
+let D = window.BOARD_DATA;
+let sel = null, nodeSel = null;
 const svg = document.getElementById("board");
 const NS = "http://www.w3.org/2000/svg";
 function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag);
@@ -405,6 +406,7 @@ function detail(p) {
 }
 
 function showNode(id) {
+  nodeSel = id;
   const n = N[id]; const R = document.getElementById("right");
   const here = D.pans.filter(p => p.state[id]).map(p =>
     `<li><span class="tag" style="background:${p.color};margin:0 4px 0 0">${p.id}</span>${esc(p.short)} — ${STNAME[p.state[id]]}${p.notes[id]?` · <span class="muted">${esc(p.notes[id])}</span>`:""}</li>`).join("");
@@ -457,9 +459,67 @@ function doing(){
     <ul>${xs.map(d=>`<li><span class="when${d.since?"":" unk"}">${when(d.since)}<span class="ago">${ago(d.since)}</span></span>
       <span style="flex:1">${item({pan:d.pan,title:d.title+" ",detail:d.detail,where:d.team})}</span></li>`).join("")||"<li class='muted'>없음</li>"}</ul></div>`;
 }
-function pick(id) { sel = id; pieces(); draw(); detail(id ? D.pans.find(p=>p.id===id) : null); }
-document.getElementById("updated").textContent = `기준 ${D.updated} · 선장 비서가 관리 · 근거와 미확인은 워크플로우_로드맵.txt`;
-doing(); inbox(); overview(); pick(null);
+function pick(id) { sel = id; nodeSel = null; pieces(); draw(); detail(id ? D.pans.find(p=>p.id===id) : null); }
+/* ===== 저절로 새로고침: 파일이 새 판으로 바뀌면 열린 화면도 따라 바뀜 =====
+   숨은 틀(iframe)로 같은 파일을 다시 읽어 데이터를 견줌. 보던 판·칸, 펼친 칸, 위치는 그대로 둠.
+   Claude 앱 미리보기 창과 아티팩트에서는 이 방법을 쓸 수 없어 돌지 않음. */
+const PROBE = /[?&]probe=/.test(location.search) && window.parent !== window;
+const CODE = (() => { let h=5381; const s=document.querySelector("style").textContent+document.currentScript.textContent;
+  for (let i=0;i<s.length;i++) h=(h*33^s.charCodeAt(i))>>>0; return String(h); })();
+const KEEP = "workflow_board_keep";
+function detKey(d){ const s=d.closest("#doing,#inbox,#left,#right"); return (s?s.id:"")+"|"+d.querySelector("summary").textContent; }
+function anchors(){ return [...document.querySelectorAll("header,#doing,#inbox,#pieces,.boardbox,#left,#right")].map(e=>[e.id||e.className||e.tagName,e])
+  .concat([...document.querySelectorAll("details.it")].map(d=>[detKey(d),d])); }
+function saveView(){
+  const near=anchors().map(([k,e])=>[k,e.getBoundingClientRect().top]).sort((a,b)=>Math.abs(a[1])-Math.abs(b[1])).slice(0,12);
+  return { sel, node:nodeSel, open:[...document.querySelectorAll("details.it[open]")].map(detKey), y:window.scrollY, near,
+           bx:document.querySelector(".boardbox").scrollLeft };
+}
+function loadView(v){
+  pick(D.pans.some(p=>p.id===v.sel) ? v.sel : null); if (v.node && N[v.node]) showNode(v.node);
+  document.querySelectorAll("details.it").forEach(d=>{ if (v.open.includes(detKey(d))) d.open=true; });
+  document.querySelector(".boardbox").scrollLeft=v.bx;
+  if (!v.y) { window.scrollTo(0,0); return; }
+  const now=new Map(anchors()); const hit=v.near.find(([k])=>now.has(k));
+  if (hit) window.scrollBy(0, now.get(hit[0]).getBoundingClientRect().top-hit[1]); else window.scrollTo(0,v.y);
+}
+function render(){
+  document.getElementById("updated").textContent = `기준 ${D.updated} · 선장 비서가 관리 · 근거와 미확인은 워크플로우_로드맵.txt`;
+  doing(); inbox(); overview();
+}
+function takeNew(m){
+  if (!m.data || !m.data.pans || !m.data.updated) return;
+  if (m.data.updated.slice(0,18) < D.updated.slice(0,18)) return;            // 옛 판이 늦게 온 것
+  const v=saveView();
+  if (m.code !== CODE) {                                                      // 화면 코드가 바뀜 → 통째로 다시 열기(같은 코드로는 한 번만)
+    try { if (sessionStorage.getItem(KEEP+"_code") !== m.code) {
+      sessionStorage.setItem(KEEP+"_code",m.code); sessionStorage.setItem(KEEP,JSON.stringify(v)); location.reload(); return; } } catch(e) {}
+  }
+  if (JSON.stringify(m.data) === JSON.stringify(D)) return;
+  D = window.BOARD_DATA = m.data; render(); loadView(v);
+}
+function watchFile(){
+  const isFile=location.protocol==="file:";
+  if (window.top!==window || !(isFile || /(^|\.)github\.io$|^localhost$/.test(location.hostname))) return;
+  let busy=false;
+  const look=()=>{
+    if (busy || document.hidden) return; busy=true;
+    const f=document.createElement("iframe"); f.style.display="none"; f.setAttribute("aria-hidden","true");
+    const end=()=>{ clearTimeout(t); window.removeEventListener("message",on); f.remove(); busy=false; };
+    const on=e=>{ if (e.source!==f.contentWindow || !e.data || !e.data.malpan) return; end(); takeNew(e.data); };
+    const t=setTimeout(end,15000);
+    window.addEventListener("message",on);
+    f.src=location.href.split(/[?#]/)[0]+"?probe="+Date.now(); document.body.appendChild(f);
+  };
+  setInterval(look, isFile?5000:20000);
+  document.addEventListener("visibilitychange",look); window.addEventListener("focus",look); window.addEventListener("online",look);
+}
+if (PROBE) window.parent.postMessage({ malpan:1, data:D, code:CODE }, "*");
+else {
+  render(); pick(null);
+  try { const v=sessionStorage.getItem(KEEP); if (v) { sessionStorage.removeItem(KEEP); loadView(JSON.parse(v)); } } catch(e) {}
+  watchFile();
+}
 </script>
 <script>
 if ("serviceWorker" in navigator) {

@@ -1,5 +1,5 @@
 // 늘 최신을 먼저 받고(네트워크 우선), 인터넷이 없으면 마지막으로 받은 것을 보여 줘요.
-const V = "20261225181626";
+const V = "20261225182227";
 const C = "malpan-" + V;
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
@@ -11,7 +11,7 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   e.respondWith(
     fetch(e.request, { cache: "no-store" })
-      .then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match("index.html")))
+      .then(r => { const copy = r.clone(); if (!e.request.url.includes("probe=")) caches.open(C).then(c => c.put(e.request, copy)); return r; })
+      .catch(() => e.request.url.includes("probe=") ? Response.error() : caches.match(e.request).then(r => r || caches.match("index.html")))
   );
 });
